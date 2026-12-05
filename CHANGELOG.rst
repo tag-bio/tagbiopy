@@ -5,6 +5,14 @@ Changelog
 See the project's git history and release tags for the full change record
 (the package version is tracked in ``src/tagbiopy/__init__.py``).
 
+2026-12-04 (1.1.18)
+===================
+
+* In a plugin, a connection made without a host reaches the FC server that launched the plugin (the engine
+  packet's URL, with its real port) instead of always ``localhost:8000``, so test servers run on other ports
+  (e.g. ``port=auto``) no longer query whatever serves 8000. Deployed servers are unchanged (their packet URL
+  is ``localhost:8000``).
+
 2026-11-22 (1.1.17)
 ===================
 
