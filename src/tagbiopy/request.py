@@ -47,6 +47,15 @@ def _in_plugin_context():
     return os.environ.get('TAGBIO_PLUGIN_CONTEXT') == '1'
 
 
+def _default_host():
+    """The host when none is given: in a plugin, the invoking FC server's packet URL (its real port, which
+    the plugin runner exports); otherwise ~/.tagbio.json / env, else localhost:8000."""
+    plugin_url = os.environ.get('TAGBIO_PLUGIN_URL') if _in_plugin_context() else None
+    if plugin_url:
+        return plugin_url.rstrip('/')
+    return _get_env_setting('TAGBIO_HOST_URL', default_value=DEFAULT_HOST)
+
+
 class RemoteFCUnavailable(RuntimeError):
     """A plugin asked for another data product it cannot reach (no host or signed-in session, e.g.
     outside the cluster), so a plugin can tell an unreachable data product apart from a bug."""
@@ -238,7 +247,7 @@ class Session(ABC):
         # Resolve the host (explicit arg, else env / ~/.tagbio.json, else localhost), then classify:
         # a localhost host (any port) is no-auth http; anything else is a remote host over https.
         if host is None:
-            host = _get_env_setting('TAGBIO_HOST_URL', default_value=DEFAULT_HOST)
+            host = _default_host()
         if _is_localhost(host):
             if not host.startswith(('http://', 'https://')):
                 host = f'http://{host}'
@@ -412,7 +421,7 @@ class _Request(ABC):
         # the /<KUNG>/<fc_name> path appended, instead of hitting a bare /q (405).
         host_provided = bool(host)   # None or '' => host defaulted (not explicitly given)
         if not host:
-            host = _get_env_setting('TAGBIO_HOST_URL', default_value=DEFAULT_HOST)
+            host = _default_host()
         if _is_localhost(host):
             # localhost, any port: a single FC over http, no /<KUNG>/<fc_name> path, no auth
             if not host.startswith(('http://', 'https://')):

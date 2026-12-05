@@ -3,7 +3,7 @@ import os
 import pandas as pd
 
 from tagbiopy import logger
-from tagbiopy.request import QRequest
+from tagbiopy.request import QRequest, _in_plugin_context
 from tagbiopy.utils import content_to_dataframe, create_temp_file, drop_retired_arguments, list_attributes, load_json, log_exception, now
 from tagbiopy.utils import ipynb_to_html
 
@@ -244,6 +244,9 @@ class FCPacket:
 
         self.name = self._fc.get('name')
         self.url = self._fc.get('url')
+        # A plugin's host-less connection reaches this same server, on whatever port it bound (see _set_host).
+        if self.url and _in_plugin_context():
+            os.environ['TAGBIO_PLUGIN_URL'] = self.url
         # Full /s server-info map embedded by the engine; keys are generic (clients don't enumerate them)
         self.info = self._fc.get('info') or {}
         # Hostname is the url w/o the trailing slash
