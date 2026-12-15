@@ -92,6 +92,9 @@ def run():
             packet_request = json.load(f).get('request') or {}
         if packet_request.get('test') and not packet_request.get('auth'):
             os.environ['TAGBIO_PLUGIN_TEST'] = '1'
+            # the engine's route to other FCs (2.106.4+; '' when its server has none); older engines send none
+            if 'test_fc_url' in packet_request:
+                os.environ['TAGBIO_PLUGIN_TEST_FC_URL'] = packet_request['test_fc_url'] or ''
     except (OSError, ValueError, AttributeError, TypeError):
         pass
 

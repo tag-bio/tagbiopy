@@ -429,6 +429,9 @@ class FC(QRequest):
 
     def select(self, *args: Union[str, tuple]):
 
+        if self.analysis_variables is None:
+            self.analysis_variables = []
+
         for i, arg in enumerate([v for v in args]):
             logger.debug(f'{i}: {arg}')
             if isinstance(arg, (fundamentals.CollectionSet,) + fundamentals.COLLECTION_DATA_FUNCTION_TYPES):
@@ -572,7 +575,7 @@ class FC(QRequest):
         'categorical' or 'numeric' to keep only that type."""
         payload = self.prepare_payload(method='collection',
                                        analysis_variables=[fundamentals.CollectionSet(collection_set)])
-        payload['limit'] = COLLECTION_LIMIT
+        payload['script']['limit'] = COLLECTION_LIMIT
         self.payload = payload
         rows = []
         for r in self.as_dict.get('results', []):
@@ -621,8 +624,8 @@ class FC(QRequest):
             payload = self.prepare_payload(method='collection',
                                            analysis_variables=[fundamentals.CollectionSet(collection_set)])
         else:
-            payload = {'method': 'collection'}
-        payload['limit'] = COLLECTION_LIMIT
+            payload = {'script': {'method': 'collection'}}
+        payload['script']['limit'] = COLLECTION_LIMIT
         rows = []
         for r in query(payload):
             v = r['values']

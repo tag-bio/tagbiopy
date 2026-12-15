@@ -5,6 +5,18 @@ Changelog
 See the project's git history and release tags for the full change record
 (the package version is tracked in ``src/tagbiopy/__init__.py``).
 
+2026-12-15 (1.1.19)
+===================
+
+* Queries send their query under ``script`` in ``/q`` requests, as the R SDK does; response formatting stays at
+  the top level. ``FC.data_dictionary()`` without a collection set builds its query the same way.
+* ``FC.select(...)`` works on a fresh ``FC``; it used to fail with ``'NoneType' object has no attribute
+  'append'`` until something else had set the selection.
+* In a plugin's test run (an engine test, auto-test or integrity check, with no user session), a named FC is
+  reached by the route the engine gives (its ``test_fc_url``, engine 2.106.4 and later). With none set, the call
+  raises ``RemoteFCUnavailable`` with a clear message. Older engines send no route; the previous built-in route is
+  kept for them.
+
 2026-12-04 (1.1.18)
 ===================
 
