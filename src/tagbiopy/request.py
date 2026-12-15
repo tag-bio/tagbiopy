@@ -21,10 +21,9 @@ API_METHODS = ('/a', '/p', '/q', '/s', '/t')
 HEADER_DELIMITER = ': '
 HOST_CONFIG_JSON = os.path.join(os.path.expanduser('~'), '.tagbio.json')
 HOST_CONFIG_YAML = os.path.join(os.path.expanduser('~'), '.tagbio.yaml')
-# in-cluster FC service address (full name, so it resolves from notebooks as well as FC pods) and the
-# groups a test-run call carries (the header kung sets for a user)
-FC_SERVICE_DOMAIN = 'tagbio-app.svc.cluster.local'
-FC_SERVICE_PORT = 8000
+# engines before 2.106.4 send no test_fc_url and assumed this route; remove once they are gone
+LEGACY_TEST_FC_URL = 'http://{fc}.tagbio-app.svc.cluster.local:8000'
+# the groups a test-run call carries (the header kung sets for a user)
 TEST_GROUPS = 'developer'
 GROUPS_HEADER = 'X-Tagbio-Groups'
 
@@ -64,6 +63,20 @@ class RemoteFCUnavailable(RuntimeError):
 def _in_plugin_test():
     """An engine test run with no user session; set by the plugin runner from the packet."""
     return os.environ.get('TAGBIO_PLUGIN_TEST') == '1'
+
+
+def _test_fc_url(fc_name):
+    """A test run's address for another FC: the engine's test_fc_url ({fc} = the FC's name), which the plugin runner
+    exports. Set but empty means the server has no route configured; unset means an engine before 2.106.4."""
+    route = os.environ.get('TAGBIO_PLUGIN_TEST_FC_URL')
+    if route is None:
+        route = LEGACY_TEST_FC_URL
+    if not route:
+        raise RemoteFCUnavailable(
+            f"This test run can't reach '{fc_name}': the FC server has no test_fc_url. Set it in the server's "
+            "arguments (e.g. test_fc_url=http://{fc}.<namespace>:8000 in the deployment's fcArgs), or guard the "
+            "call and degrade gracefully.")
+    return route.replace('{fc}', fc_name)
 
 
 def _plugin_config_override():
@@ -432,11 +445,11 @@ class _Request(ABC):
                 # named cross-FC call has no remote host to reach -- error clearly instead of silently
                 # dialing the local server (a plugin auto-test with no host/session hits this).
                 if not host_provided:
-                    # an engine test run with no user session reaches the FC's in-cluster service
-                    # directly, as kung does
+                    # an engine test run with no user session reaches the other FC directly, by the
+                    # route its server gives
                     if _in_plugin_test():
                         self._test_groups = TEST_GROUPS
-                        direct = f'http://{self.fc_name}.{FC_SERVICE_DOMAIN}:{FC_SERVICE_PORT}'
+                        direct = _test_fc_url(self.fc_name)
                         print(f'test run: reaching {self.fc_name} directly at {direct}', flush=True)
                         return direct
                     raise RemoteFCUnavailable(
@@ -766,23 +779,26 @@ class QRequest(_Request):
         if method is not None:
             method = validate('method', method, QRequest.allowed_methods)
 
+        # the query goes under 'script' (as the R SDK sends it); response formatting stays at the root
         ret = {
             'header_delimiter': HEADER_DELIMITER,
             'stringify_names': True
         }
         if script is not None:
-            ret.update(script)
+            ret['script'] = dict(script)
         else:
-            ret.update({'method': method})
+            query = {'method': method}
 
             if analysis_variables is not None:
-                ret.update({'analysis_variables': analysis_variables})
+                query['analysis_variables'] = analysis_variables
                 # an explicit selection that matches nothing returns nothing, not every collection
-                ret.update({'analysis_variables_all': False})
+                query['analysis_variables_all'] = False
             if background is not None:
-                ret.update({'background': background})
+                query['background'] = background
             if output_type is not None:
-                ret.update({'output_type': output_type})
+                query['output_type'] = output_type
+
+            ret['script'] = query
 
         logger.debug(f'{self!r}: payload: {json.dumps(ret, indent=2, default=to_json)}')
 

@@ -12,16 +12,22 @@ def make_treq():
 
 
 def fake_post(bodies):
-    """requests.post replacement yielding canned JSON bodies in order."""
+    """requests.post replacement yielding canned bodies in order: JSON bodies with the FC's JSON
+    content type, bytes bodies as a plugin's rendered output (HTML)."""
     it = iter(bodies)
 
     def _post(url, **kwargs):
         resp = mock.Mock()
         body = next(it)
-        resp.json.return_value = body
-        resp.content = json.dumps(body).encode()
+        if isinstance(body, bytes):
+            resp.json.side_effect = ValueError('not JSON')
+            resp.content = body
+            resp.headers = {'Content-Type': 'text/html'}
+        else:
+            resp.json.return_value = body
+            resp.content = json.dumps(body).encode()
+            resp.headers = {'Content-Type': 'application/json'}
         resp.status_code = 200
-        resp.headers = {}
         _post.calls.append(json.loads(kwargs['data']))
         return resp
     _post.calls = []
@@ -51,6 +57,16 @@ def test_poll_then_results():
     assert post.calls[1] == {'token': 'T1', 'use_cache': True}
     assert post.calls[2]['results_next_received'] is True
     assert post.calls[2]['token'] == 'T1'
+
+
+def test_poll_then_plugin_output_is_bytes():
+    # a plugin protocol's result is its rendered output, not JSON
+    t = make_treq()
+    html = b'<html><body>report</body></html>'
+    post = fake_post([PROGRESS, READY, html])
+    with mock.patch('tagbiopy.request.requests.post', post):
+        out = t.run({'name': 'x', 'arguments': {}}, poll_interval=0)
+    assert out == html
 
 
 def test_error_string_raises():
