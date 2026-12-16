@@ -786,6 +786,8 @@ class QRequest(_Request):
         }
         if script is not None:
             ret['script'] = dict(script)
+            # header_delimiter is a script attribute: inside the script, or the server uses its default ' = '
+            ret['script'].setdefault('header_delimiter', HEADER_DELIMITER)
         else:
             query = {'method': method}
 
@@ -798,6 +800,7 @@ class QRequest(_Request):
             if output_type is not None:
                 query['output_type'] = output_type
 
+            query['header_delimiter'] = HEADER_DELIMITER
             ret['script'] = query
 
         logger.debug(f'{self!r}: payload: {json.dumps(ret, indent=2, default=to_json)}')
