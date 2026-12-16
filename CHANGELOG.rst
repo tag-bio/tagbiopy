@@ -5,6 +5,14 @@ Changelog
 See the project's git history and release tags for the full change record
 (the package version is tracked in ``src/tagbiopy/__init__.py``).
 
+2026-12-16 (1.1.20)
+===================
+
+* Fixes column names in 1.1.19: the header delimiter now goes inside the query ``script``, where the server reads it.
+  1.1.19 sent it outside, so numeric columns came back as ``"Collection = variable"`` instead of
+  ``"Collection: variable"`` (in a plugin's ``tag_data.df`` and in ``FC`` queries), and code that looked up
+  ``"Collection: variable"`` failed with a ``KeyError``. Column names are as in 1.1.18 again.
+
 2026-12-15 (1.1.19)
 ===================
 
