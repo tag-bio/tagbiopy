@@ -90,17 +90,24 @@ class RunNotebook(SDKInput):
     def execute_notebook(self):
         import papermill as pm
 
-        logger.debug(f'{self}: Execute notebook {self.modified_notebook_file_input!r}')
-        # Execute jupyter notebook
-        _ = pm.execute_notebook(
-            input_path=self.modified_notebook_file_input,
-            output_path=self.modified_notebook_file_executed,
-            kernel_name='python3'
-        )
+        try:
+            logger.debug(f'{self}: Execute notebook {self.modified_notebook_file_input!r}')
+            # Execute jupyter notebook
+            _ = pm.execute_notebook(
+                input_path=self.modified_notebook_file_input,
+                output_path=self.modified_notebook_file_executed,
+                kernel_name='python3'
+            )
 
-        # Create report from jupyter notebook
-        logger.debug(f'{self}: Create report from {self.modified_notebook_file_executed}')
-        ipynb_to_html(self.modified_notebook_file_executed, self.tag_result.path, tag_data=self.fc_packet)
+            # Create report from jupyter notebook
+            logger.debug(f'{self}: Create report from {self.modified_notebook_file_executed}')
+            ipynb_to_html(self.modified_notebook_file_executed, self.tag_result.path, tag_data=self.fc_packet)
+
+        finally:
+            # the copies hold the run's results: never left behind in the temp folder
+            for path in (self.modified_notebook_file_input, self.modified_notebook_file_executed):
+                if os.path.exists(path):
+                    os.remove(path)
 
         logger.info(f'TagResult saved to {self.tag_result.path}')
         print(f'TagResult saved to {self.tag_result.path}')
