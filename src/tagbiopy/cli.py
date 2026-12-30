@@ -9,7 +9,7 @@ from typing import Dict
 
 from tagbiopy import logger, __version__
 from tagbiopy.protocol import load_function, TagbioData, TagbioResult
-from tagbiopy.utils import create_temp_file, now, print_ts
+from tagbiopy.utils import create_temp_file, now, print_ts, remove_temp_files
 from tagbiopy.protocol import Run
 
 
@@ -38,7 +38,7 @@ def set_extension_and_path(args: argparse.Namespace) -> (str, str):
     path = args.output_file
 
     if path is None:
-        path = create_temp_file(prefix='py_{}_'.format(now('_')), suffix='.temp')
+        path = create_temp_file(prefix='py_{}_'.format(now('_')), suffix='.temp', keep=True)
 
     if extension is not None:
         if path.endswith('.temp'):
@@ -109,6 +109,9 @@ def main():
     # falls back to ~/.tagbio.json for connection/auth: a plugin's credentials come only from the
     # engine packet (host + the invoking user's token). Mirrors connect_tagbio.R in the R SDK.
     os.environ['TAGBIO_PLUGIN_CONTEXT'] = '1'
+    # importing plugin code must not write __pycache__ into the FC repo (the env var reaches notebook kernels)
+    sys.dont_write_bytecode = True
+    os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
     # the engine's warm worker: runs each plugin job in a forked child (tagbiopy.worker)
     if '--worker' in sys.argv[1:]:
         from tagbiopy import worker
@@ -119,3 +122,5 @@ def main():
     except Exception as e:
         logger.exception(e)
         raise
+    finally:
+        remove_temp_files()

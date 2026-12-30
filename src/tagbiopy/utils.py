@@ -206,22 +206,40 @@ def content_to_dataframe(content, index=None, categories=False, **kwargs) -> pd.
         return _df
 
 
-def create_temp_file(prefix=None, suffix='.log', fh=False):
+# a plugin run's temp files, removed when the run ends (they can hold its results)
+_TEMP_FILES = []
+
+
+def create_temp_file(prefix=None, suffix='.log', fh=False, keep=False):
     """
-    Creates a temporary file
+    Creates a temporary file, removed when the plugin run ends unless keep is set
     :param prefix: str
     :param suffix: str
     :param fh: bool, default False. By default, return the filename, otherwise the filehandle
+    :param keep: bool, default False. True keeps the file after the run
     :return: filehandle or filename to a temp file
     """
     import tempfile
 
     fd, log_file = tempfile.mkstemp(prefix=prefix, suffix=suffix)
 
+    if not keep:
+        _TEMP_FILES.append(log_file)
+
     if fh:
         return os.fdopen(fd)
     else:
         return log_file
+
+
+def remove_temp_files():
+    """Removes the temp files this run created (see create_temp_file)."""
+    while _TEMP_FILES:
+        path = _TEMP_FILES.pop()
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def instance_details(klass_):
@@ -385,7 +403,7 @@ def ipynb_to_html(notebook_file, output_file, title=None, tag_data=None, plain=F
     # Note: regardless of the output_file name, nbconvert will always
     # attach ".html" to the output file.
 
-    shutil.copy(f'{output_file}.html', output_file)
+    shutil.move(f'{output_file}.html', output_file)
 
 
 def list_attributes(instance, include_private=False):
